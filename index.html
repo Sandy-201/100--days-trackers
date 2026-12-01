@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>$100 in 100 Days Tracker</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 480px; }
+    h1 { font-size: 1.5rem; text-align: center; margin-bottom: 4px; color: #38bdf8; }
+    .subtitle { text-align: center; color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+    .stats { display: flex; justify-content: space-between; text-align: center; margin-bottom: 12px; }
+    .stat-box h2 { margin: 0; font-size: 1.25rem; color: #22c55e; }
+    .stat-box p { margin: 4px 0 0; font-size: 0.78rem; color: #94a3b8; }
+    .npr-sub { text-align: center; font-size: 0.85rem; color: #facc15; margin-bottom: 10px; font-weight: 600; }
+    .progress-bg { background: #334155; border-radius: 999px; height: 14px; overflow: hidden; }
+    .progress-fill { background: linear-gradient(90deg, #22c55e, #38bdf8); height: 100%; width: 0%; transition: width 0.3s ease; }
+    .progress-text { text-align: right; font-size: 0.8rem; color: #cbd5e1; margin-top: 6px; }
+    .row { display: flex; gap: 8px; }
+    .row input { flex: 1; }
+    input, button { width: 100%; padding: 11px; margin-top: 10px; border-radius: 8px; border: 1px solid #334155; font-size: 0.92rem; }
+    input { background: #0f172a; color: #f8fafc; }
+    button { background: #22c55e; color: #052e16; font-weight: 700; border: none; cursor: pointer; }
+    .btn-ig { background: linear-gradient(90deg, #ec4899, #8b5cf6); color: white; }
+    .btn-sec { background: #334155; color: #f8fafc; }
+    .calc-box { background: #0f172a; padding: 12px; border-radius: 8px; margin-top: 10px; border: 1px solid #334155; font-size: 0.9rem; }
+    .log-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #334155; }
+    .log-item:last-child { border-bottom: none; }
+    .log-note { font-size: 0.82rem; color: #94a3b8; margin-top: 2px; }
+    .del-btn { background: #ef4444; color: white; width: auto; padding: 5px 10px; margin: 0; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>$100 in 100 Days</h1>
+    <div class="subtitle">Instagram & Daily Hustle Tracker</div>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat-box"><h2 id="totalEarned">$0.00</h2><p>Earned</p></div>
+        <div class="stat-box"><h2 id="daysDone">0 / 100</h2><p>Days Logged</p></div>
+        <div class="stat-box"><h2 id="remaining">$100.00</h2><p>Left</p></div>
+      </div>
+      <div class="npr-sub" id="nprTotal">≈ Rs. 0.00 NPR</div>
+      <div class="progress-bg"><div class="progress-fill" id="progressBar"></div></div>
+      <div class="progress-text" id="progressPct">0% Completed</div>
+    </div>
+
+    <div class="card">
+      <strong>Instagram 24h Earning Calculator</strong>
+      <input type="url" id="igUrl" placeholder="Instagram Account URL (https://instagram.com/...)" />
+      <div class="row">
+        <input type="number" id="igVideos" placeholder="24h Videos (e.g. 3)" min="0" oninput="calcIG()" />
+        <input type="number" id="igViews" placeholder="24h Total Views" min="0" oninput="calcIG()" />
+      </div>
+      <div class="row">
+        <input type="number" id="perVideoRate" placeholder="$ / Video (e.g. 0)" step="0.01" oninput="calcIG()" />
+        <input type="number" id="rpmRate" placeholder="RPM $ / 1K Views (e.g. 0.50)" step="0.01" oninput="calcIG()" />
+      </div>
+      <div class="calc-box" id="igResult">
+        Estimated 24h Earning: <strong>$0.00</strong> (Rs. 0.00)
+      </div>
+      <div class="row">
+        <button class="btn-sec" onclick="openIG()">Open Account</button>
+        <button class="btn-ig" onclick="useIGAmount()">Use Amount ↓</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Save to Daily Tracker</strong>
+      <input type="number" id="dayInput" placeholder="Day (1 - 100)" min="1" max="100" />
+      <input type="number" id="amountInput" placeholder="Amount Earned ($)" step="0.01" />
+      <input type="text" id="noteInput" placeholder="Note (e.g. IG Reels, Freelance)" />
+      <button onclick="addEntry()">Save Entry</button>
+    </div>
+
+    <div class="card">
+      <strong>Daily Log</strong>
+      <div id="logList" style="margin-top: 8px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const USD_TO_NPR = 135;
+    let logs = JSON.parse(localStorage.getItem('tracker_100_logs') || '[]');
+    let lastIgEstimate = 0;
+
+    function calcIG() {
+      const videos = parseFloat(document.getElementById('igVideos').value) || 0;
+      const views = parseFloat(document.getElementById('igViews').value) || 0;
+      const perVideo = parseFloat(document.getElementById('perVideoRate').value) || 0;
+      const rpm = parseFloat(document.getElementById('rpmRate').value) || 0;
+
+      lastIgEstimate = (videos * perVideo) + ((views / 1000) * rpm);
+      const npr = lastIgEstimate * USD_TO_NPR;
+      document.getElementById('igResult').innerHTML =
+        `Estimated 24h Earning: <strong>$${lastIgEstimate.toFixed(2)}</strong> (Rs. ${npr.toFixed(2)})`;
+    }
+
+    function openIG() {
+      const url = document.getElementById('igUrl').value.trim();
+      if (url) window.open(url.startsWith('http') ? url : 'https://' + url, '_blank');
+      else alert('Enter an Instagram URL first.');
+    }
+
+    function useIGAmount() {
+      document.getElementById('amountInput').value = lastIgEstimate.toFixed(2);
+      const videos = document.getElementById('igVideos').value || 0;
+      const views = document.getElementById('igViews').value || 0;
+      if (!document.getElementById('noteInput').value) {
+        document.getElementById('noteInput').value = `IG: ${videos} videos, ${views} views`;
+      }
+    }
+
+    function addEntry() {
+      const day = parseInt(document.getElementById('dayInput').value);
+      const amount = parseFloat(document.getElementById('amountInput').value);
+      const note = document.getElementById('noteInput').value.trim() || 'Daily Hustle';
+
+      if (!day || day < 1 || day > 100 || isNaN(amount)) {
+        alert('Please enter a valid Day (1-100) and Amount.');
+        return;
+      }
+
+      logs = logs.filter(item => item.day !== day);
+      logs.push({ day, amount, note });
+      logs.sort((a, b) => b.day - a.day);
+
+      localStorage.setItem('tracker_100_logs', JSON.stringify(logs));
+      document.getElementById('dayInput').value = '';
+      document.getElementById('amountInput').value = '';
+      document.getElementById('noteInput').value = '';
+      render();
+    }
+
+    function deleteEntry(day) {
+      logs = logs.filter(item => item.day !== day);
+      localStorage.setItem('tracker_100_logs', JSON.stringify(logs));
+      render();
+    }
+
+    function render() {
+      const total = logs.reduce((sum, item) => sum + item.amount, 0);
+      const left = Math.max(0, 100 - total);
+      const pct = Math.min(100, (total / 100) * 100);
+
+      document.getElementById('totalEarned').textContent = `$${total.toFixed(2)}`;
+      document.getElementById('daysDone').textContent = `${logs.length} / 100`;
+      document.getElementById('remaining').textContent = `$${left.toFixed(2)}`;
+      document.getElementById('nprTotal').textContent = `≈ Rs. ${(total * USD_TO_NPR).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} NPR`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('progressPct').textContent = `${pct.toFixed(1)}% Completed`;
+
+      const list = document.getElementById('logList');
+      list.innerHTML = logs.length ? '' : '<p style="color:#94a3b8;font-size:0.85rem;">No entries logged yet.</p>';
+      logs.forEach(item => {
+        list.innerHTML += `
+          <div class="log-item">
+            <div>
+              <strong>Day ${item.day}: $${item.amount.toFixed(2)}</strong>
+              <div class="log-note">${item.note}</div>
+            </div>
+            <button class="del-btn" onclick="deleteEntry(${item.day})">Delete</button>
+          </div>
+        `;
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
